@@ -1,0 +1,20 @@
+{
+  "name": "AgroClima — Inteligência Agroclimática",
+  "short_name": "AgroClima",
+  "description": "PWA de monitoramento agroclimático, umidade do solo (DAMS) e janelas de pulverização para o campo.",
+  "lang": "pt-BR",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#f3f4f6",
+  "theme_color": "#16a34a",
+  "icons": [
+    {
+      "src": "./assets/icons/favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

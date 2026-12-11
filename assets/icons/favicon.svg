@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="AgroClima">
+  <rect width="64" height="64" rx="16" fill="#16a34a"/>
+  <path d="M46 18C31 18 20 26 18 42c-.2 1.8.8 3.2 2.4 3.6 15.5 3.4 27.6-7.6 27.6-25.2 0-1.4-.9-2.4-2-2.4z" fill="#dcfce7"/>
+  <path d="M20 46c4-9 12-16 22-21" fill="none" stroke="#166534" stroke-width="3.2" stroke-linecap="round"/>
+</svg>

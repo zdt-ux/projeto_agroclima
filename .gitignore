@@ -1,0 +1,32 @@
+# Sistema Operacional
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Editores e IDEs
+.vscode/*
+!.vscode/extensions.json
+.idea/
+*.swp
+*.swo
+
+# Dependências e Logs (caso ferramentas locais sejam adicionadas futuramente)
+node_modules/
+npm-debug.log*
+yarn-error.log*
+*.log
+
+# Arquivos locais de ambiente e rascunhos
+.env
+.env.local
+*.tmp
+
+# Documentos pessoais / materiais de divulgação fora do código-fonte
+local/
+*.doc
+*.docx
+*.pdf
+*.zip
+
+# Vault local do Obsidian (remova esta linha caso queira versionar suas notas)
+Obsidian/
