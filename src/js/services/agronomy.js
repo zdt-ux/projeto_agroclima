@@ -7,11 +7,30 @@
 (function initAgronomyModule(global) {
     const SPRAY_SLOTS = ['06:00', '09:00', '12:00', '15:00', '18:00', '21:00'];
 
+    function isValidNumber(value) {
+        return value !== null && value !== undefined && value !== '' && Number.isFinite(Number(value));
+    }
+
     /**
      * Avalia a aptidão de tráfego de maquinário no solo (modelo DAMS).
      */
     function evaluateDAMS(superficieUmidade, chuvaHoje) {
-        if (chuvaHoje > 15 || superficieUmidade >= 48) {
+        if (!isValidNumber(superficieUmidade) || !isValidNumber(chuvaHoje)) {
+            return {
+                nivel: 'indisponivel',
+                titulo: 'Aptidão de Manejo (DAMS): Dados Indisponíveis',
+                texto: 'Sem leitura válida de umidade do solo ou precipitação para classificar o tráfego.',
+                bgClass: 'bg-gray-50 border-gray-200',
+                iconClass: 'fa-solid fa-circle-question text-gray-400',
+                titleClass: 'text-gray-800',
+                textClass: 'text-gray-600',
+            };
+        }
+
+        const umidade = Number(superficieUmidade);
+        const chuva = Number(chuvaHoje);
+
+        if (chuva > 15 || umidade >= 48) {
             return {
                 nivel: 'inadequado',
                 titulo: 'Aptidão de Manejo (DAMS): Inadequado (Risco Alto)',
@@ -23,7 +42,7 @@
             };
         }
 
-        if (superficieUmidade >= 35 || chuvaHoje > 5) {
+        if (umidade >= 35 || chuva > 5) {
             return {
                 nivel: 'atencao',
                 titulo: 'Aptidão de Manejo (DAMS): Atenção (Tráfego Restrito)',
@@ -46,8 +65,19 @@
         };
     }
 
+    function unavailableParam(label = 'Sem leitura') {
+        return {
+            status: 'indisponivel',
+            label,
+            borderClass: 'border-gray-200 bg-gray-50',
+            textClass: 'text-gray-500',
+        };
+    }
+
     function evaluateWind(velocidadeKmh) {
-        if (velocidadeKmh < 3) {
+        if (!isValidNumber(velocidadeKmh)) return unavailableParam();
+        const vento = Number(velocidadeKmh);
+        if (vento < 3) {
             return {
                 status: 'restrito',
                 label: 'Vento muito fraco (Risco de inversão)',
@@ -55,7 +85,7 @@
                 textClass: 'text-yellow-700',
             };
         }
-        if (velocidadeKmh <= 10) {
+        if (vento <= 10) {
             return {
                 status: 'ideal',
                 label: 'Ideal',
@@ -63,7 +93,7 @@
                 textClass: 'text-green-700',
             };
         }
-        if (velocidadeKmh <= 15) {
+        if (vento <= 15) {
             return {
                 status: 'restrito',
                 label: 'Atenção (Risco de deriva)',
@@ -80,7 +110,8 @@
     }
 
     function evaluateTemperature(tempC) {
-        if (tempC <= 30) {
+        if (!isValidNumber(tempC)) return unavailableParam();
+        if (Number(tempC) <= 30) {
             return {
                 status: 'ideal',
                 label: 'Ideal',
@@ -97,7 +128,8 @@
     }
 
     function evaluateHumidity(umidadePct) {
-        if (umidadePct >= 55) {
+        if (!isValidNumber(umidadePct)) return unavailableParam();
+        if (Number(umidadePct) >= 55) {
             return {
                 status: 'ideal',
                 label: 'Ideal',
@@ -144,6 +176,18 @@
             };
         }
 
+        if (statuses.includes('indisponivel')) {
+            return {
+                code: 'indisponivel',
+                status: 'Indisponível',
+                bgClass: 'bg-gray-100',
+                barClass: 'bg-gray-400',
+                textClass: 'text-gray-600',
+                icon: 'fa-solid fa-circle-question',
+                motivos: [w, t, h].filter((item) => item.status !== 'ideal').map((item) => item.label),
+            };
+        }
+
         return {
             code: 'restrito',
             status: 'Restrito',
@@ -156,8 +200,10 @@
     }
 
     function getSoilColor(pct) {
-        if (pct < 25) return { text: 'text-red-500', bar: 'bg-red-500' };
-        if (pct <= 45) return { text: 'text-amber-500', bar: 'bg-amber-500' };
+        if (!isValidNumber(pct)) return { text: 'text-gray-500', bar: 'bg-gray-300' };
+        const valor = Number(pct);
+        if (valor < 25) return { text: 'text-red-500', bar: 'bg-red-500' };
+        if (valor <= 45) return { text: 'text-amber-500', bar: 'bg-amber-500' };
         return { text: 'text-green-600', bar: 'bg-green-500' };
     }
 
@@ -195,9 +241,22 @@
                 };
             }
 
-            const temp = Math.round(hourly.temperature_2m?.[idx] ?? 25);
-            const umidade = Math.round(hourly.relative_humidity_2m?.[idx] ?? 60);
-            const vento = Math.round((hourly.wind_speed_10m?.[idx] ?? 8) * 10) / 10;
+            const rawTemp = hourly.temperature_2m?.[idx];
+            const rawHumidity = hourly.relative_humidity_2m?.[idx];
+            const rawWind = hourly.wind_speed_10m?.[idx];
+
+            if (!isValidNumber(rawTemp) || !isValidNumber(rawHumidity) || !isValidNumber(rawWind)) {
+                return {
+                    hora,
+                    status: 'Indisponível',
+                    barClass: 'bg-gray-300',
+                    tooltip: `${hora} — Dados horários incompletos para este horário`,
+                };
+            }
+
+            const temp = Math.round(Number(rawTemp));
+            const umidade = Math.round(Number(rawHumidity));
+            const vento = Math.round(Number(rawWind) * 10) / 10;
 
             const result = evaluateOverallSpraying({ vento, temp, umidade });
             const resumo = `${temp}°C | Umidade ${umidade}% | Vento ${vento} km/h`;

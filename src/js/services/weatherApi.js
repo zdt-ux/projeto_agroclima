@@ -6,16 +6,27 @@
 (function initWeatherApiModule(global) {
     const OPEN_METEO_ENDPOINT = 'https://api.open-meteo.com/v1/forecast';
     const NOMINATIM_ENDPOINT = 'https://nominatim.openstreetmap.org/reverse';
+    const NOMINATIM_SEARCH_ENDPOINT = 'https://nominatim.openstreetmap.org/search';
     const DIAS_SEMANA = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
 
+    async function fetchWithTimeout(url, timeoutMs = 10000) {
+        const controller = new AbortController();
+        const timerId = setTimeout(() => controller.abort(), timeoutMs);
+        try {
+            return await fetch(url, { signal: controller.signal });
+        } finally {
+            clearTimeout(timerId);
+        }
+    }
+
     function mapWeatherCode(code) {
-        if (code === 0) return { desc: 'Céu Limpo', icone: 'fa-solid fa-sun', cor: 'text-yellow-400' };
-        if ([1, 2, 3].includes(code)) return { desc: 'Parcialmente Nublado', icone: 'fa-solid fa-cloud-sun', cor: 'text-yellow-300' };
-        if ([45, 48].includes(code)) return { desc: 'Nevoeiro', icone: 'fa-solid fa-smog', cor: 'text-gray-400' };
-        if ([51, 53, 55, 61, 63].includes(code)) return { desc: 'Chuva Leve a Moderada', icone: 'fa-solid fa-cloud-rain', cor: 'text-blue-400' };
-        if ([65, 80, 81, 82].includes(code)) return { desc: 'Chuva Forte', icone: 'fa-solid fa-cloud-showers-heavy', cor: 'text-blue-600' };
-        if ([95, 96, 99].includes(code)) return { desc: 'Tempestade', icone: 'fa-solid fa-cloud-bolt', cor: 'text-purple-500' };
-        return { desc: 'Nublado', icone: 'fa-solid fa-cloud', cor: 'text-gray-400' };
+        if (code === 0) return { desc: 'Céu Limpo', icone: 'fa-solid fa-sun', cor: 'text-amber-500', heroCor: 'text-amber-300' };
+        if ([1, 2, 3].includes(code)) return { desc: 'Parcialmente Nublado', icone: 'fa-solid fa-cloud-sun', cor: 'text-amber-500', heroCor: 'text-amber-200' };
+        if ([45, 48].includes(code)) return { desc: 'Nevoeiro', icone: 'fa-solid fa-smog', cor: 'text-slate-500', heroCor: 'text-slate-100' };
+        if ([51, 53, 55, 61, 63].includes(code)) return { desc: 'Chuva Leve a Moderada', icone: 'fa-solid fa-cloud-rain', cor: 'text-sky-500', heroCor: 'text-sky-100' };
+        if ([65, 80, 81, 82].includes(code)) return { desc: 'Chuva Forte', icone: 'fa-solid fa-cloud-showers-heavy', cor: 'text-blue-600', heroCor: 'text-white' };
+        if ([95, 96, 99].includes(code)) return { desc: 'Tempestade', icone: 'fa-solid fa-cloud-bolt', cor: 'text-purple-600', heroCor: 'text-amber-300' };
+        return { desc: 'Nublado', icone: 'fa-solid fa-cloud', cor: 'text-slate-500', heroCor: 'text-slate-100' };
     }
 
     /**
@@ -35,6 +46,10 @@
             }
         }
 
+        if (!Array.isArray(hourly.soil_moisture_0_to_1cm)) {
+            return 0;
+        }
+
         // Fallback: último registro válido disponível até o momento
         for (let i = hourly.soil_moisture_0_to_1cm.length - 1; i >= 0; i -= 1) {
             if (hourly.soil_moisture_0_to_1cm[i] != null) {
@@ -50,7 +65,8 @@
      * para escala percentual relativa (0% a 100%).
      */
     function soilVolumeToPercent(value, fallbackVolume) {
-        const safeVal = value ?? fallbackVolume;
+        const hasValidValue = value !== null && value !== undefined && value !== '' && Number.isFinite(Number(value));
+        const safeVal = hasValidValue ? Number(value) : fallbackVolume;
         return Math.max(0, Math.min(Math.round(safeVal * 200), 100));
     }
 
@@ -63,10 +79,10 @@
             daily: 'weather_code,temperature_2m_max,temperature_2m_min,precipitation_sum',
             past_days: '7',
             forecast_days: '6',
-            timezone: 'America/Sao_Paulo',
+            timezone: 'auto',
         });
 
-        const response = await fetch(`${OPEN_METEO_ENDPOINT}?${params.toString()}`);
+        const response = await fetchWithTimeout(`${OPEN_METEO_ENDPOINT}?${params.toString()}`, 10000);
         if (!response.ok) {
             throw new Error(`Open-Meteo respondeu com HTTP ${response.status}`);
         }
@@ -86,7 +102,7 @@
                 vento: Math.round(c.wind_speed_10m * 10) / 10,
                 pressao: Math.round(c.surface_pressure),
                 descricao: wInfo.desc,
-                icone: `${wInfo.icone} ${wInfo.cor}`,
+                icone: `${wInfo.icone} ${wInfo.heroCor}`,
             };
 
             pulverizacaoDados = {
@@ -102,9 +118,13 @@
 
         if (data?.daily?.time) {
             const { time: times, precipitation_sum: precip, temperature_2m_max: maxs, temperature_2m_min: mins, weather_code: codes } = data.daily;
+            const currentDayISO = data?.current?.time?.slice(0, 10);
+            const matchedTodayIdx = currentDayISO ? times.indexOf(currentDayISO) : -1;
+            const todayIdx = matchedTodayIdx !== -1 ? matchedTodayIdx : Math.min(7, Math.max(0, times.length - 1));
 
-            // Índices 0..6 representam os últimos 7 dias (past_days=7)
-            for (let i = 0; i < 7; i += 1) {
+            // Últimos 7 dias anteriores ao dia atual
+            const historyStart = Math.max(0, todayIdx - 7);
+            for (let i = historyStart; i < todayIdx; i += 1) {
                 if (times[i]) {
                     const dObj = new Date(`${times[i]}T12:00:00`);
                     historicoChuva.push({
@@ -115,16 +135,16 @@
                 }
             }
 
-            // Índice 7 representa o dia atual
-            chuvaHoje = Number((precip[7] || 0).toFixed(1));
+            chuvaHoje = Number((precip[todayIdx] || 0).toFixed(1));
 
-            // Índices 7..11 representam hoje + próximos 4 dias
-            for (let i = 7; i < 12; i += 1) {
+            // Hoje + próximos 4 dias
+            const forecastEnd = Math.min(times.length, todayIdx + 5);
+            for (let i = todayIdx; i < forecastEnd; i += 1) {
                 if (times[i]) {
                     const dObj = new Date(`${times[i]}T12:00:00`);
                     const w = mapWeatherCode(codes[i]);
                     previsao.push({
-                        dia: i === 7 ? 'Hoje' : DIAS_SEMANA[dObj.getDay()],
+                        dia: i === todayIdx ? 'Hoje' : DIAS_SEMANA[dObj.getDay()],
                         max: Math.round(maxs[i]),
                         min: Math.round(mins[i]),
                         chuva: Number((precip[i] || 0).toFixed(1)),
@@ -171,16 +191,21 @@
                 lat: String(lat),
                 lon: String(lon),
                 zoom: '10',
+                'accept-language': 'pt-BR',
             });
-            const res = await fetch(`${NOMINATIM_ENDPOINT}?${params.toString()}`);
+            const res = await fetchWithTimeout(`${NOMINATIM_ENDPOINT}?${params.toString()}`, 6000);
             if (!res.ok) return fallbackLabel;
 
             const data = await res.json();
             if (data?.address) {
-                const city = data.address.city || data.address.town || data.address.municipality || data.address.village;
-                const state = data.address.state;
+                const addr = data.address;
+                const city = addr.city || addr.town || addr.municipality || addr.village || addr.county || addr.hamlet || addr.suburb;
+                const state = addr.state;
                 if (city) {
                     return state ? `${city} - ${state}` : city;
+                }
+                if (state) {
+                    return state;
                 }
             }
         } catch (err) {
@@ -189,10 +214,79 @@
         return fallbackLabel;
     }
 
+    async function searchLocations(query) {
+        const trimmed = String(query || '').trim();
+        if (trimmed.length < 2) return [];
+
+        const params = new URLSearchParams({
+            format: 'json',
+            q: trimmed,
+            limit: '5',
+            'accept-language': 'pt-BR',
+        });
+
+        const res = await fetchWithTimeout(`${NOMINATIM_SEARCH_ENDPOINT}?${params.toString()}`, 6000);
+        if (!res.ok) {
+            throw new Error(`Busca de localização falhou com HTTP ${res.status}`);
+        }
+
+        const data = await res.json();
+        if (!Array.isArray(data)) return [];
+
+        return data
+            .map((item) => ({
+                name: item.display_name || trimmed,
+                lat: Number(item.lat),
+                lon: Number(item.lon),
+            }))
+            .filter((item) => Number.isFinite(item.lat) && Number.isFinite(item.lon));
+    }
+
+    async function fetchIpLocation() {
+        const providers = [
+            {
+                url: 'https://ipwho.is/',
+                parse: (d) => (d?.success !== false ? { lat: Number(d.latitude), lon: Number(d.longitude), city: d.city, region: d.region } : null),
+            },
+            {
+                url: 'https://get.geojs.io/v1/ip/geo.json',
+                parse: (d) => ({ lat: Number(d?.latitude), lon: Number(d?.longitude), city: d?.city, region: d?.region }),
+            },
+        ];
+
+        for (const provider of providers) {
+            try {
+                const res = await fetchWithTimeout(provider.url, 5000);
+                if (!res.ok) continue;
+                const data = await res.json();
+                const parsed = provider.parse(data);
+                if (parsed && Number.isFinite(parsed.lat) && Number.isFinite(parsed.lon)) {
+                    const label = parsed.city
+                        ? (parsed.region ? `${parsed.city} - ${parsed.region}` : parsed.city)
+                        : null;
+                    return {
+                        lat: parsed.lat,
+                        lon: parsed.lon,
+                        name: label,
+                        source: 'ip',
+                    };
+                }
+            } catch (err) {
+                console.warn('[AgroClima:Geo] Falha no provedor IP:', provider.url, err);
+            }
+        }
+
+        return null;
+    }
+
     global.AgroClima = global.AgroClima || {};
     global.AgroClima.weatherApi = {
         mapWeatherCode,
+        resolveCurrentHourIndex,
+        soilVolumeToPercent,
         fetchWeatherBundle,
         fetchLocationName,
+        searchLocations,
+        fetchIpLocation,
     };
 })(window);

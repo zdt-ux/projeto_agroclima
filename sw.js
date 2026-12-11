@@ -1,5 +1,5 @@
 // Service Worker para funcionamento Offline-First (PWA) - AgroClima
-const CACHE_NAME = 'agroclima-v3';
+const CACHE_NAME = 'agroclima-v5';
 
 const CORE_ASSETS = [
     './',
@@ -46,24 +46,31 @@ self.addEventListener('fetch', (event) => {
     const isSameOrigin = requestUrl.origin === self.location.origin;
 
     if (isSameOrigin) {
-        // Cache-First para assets locais da aplicação
+        // Network-First para assets locais: garante atualizações imediatas online e fallback offline
         event.respondWith(
-            caches.match(event.request).then((cached) => {
-                if (cached) return cached;
-                return fetch(event.request).then((networkResponse) => {
+            fetch(event.request)
+                .then((networkResponse) => {
                     if (networkResponse && networkResponse.ok) {
                         const clone = networkResponse.clone();
                         caches.open(CACHE_NAME).then((cache) => cache.put(event.request, clone));
                     }
                     return networkResponse;
-                });
-            })
+                })
+                .catch(() => caches.match(event.request))
         );
         return;
     }
 
-    // Network-First para APIs externas (Open-Meteo, Nominatim, CDNs)
+    // Network-First para APIs externas e CDNs (salva no cache quando online para uso offline)
     event.respondWith(
-        fetch(event.request).catch(() => caches.match(event.request))
+        fetch(event.request)
+            .then((networkResponse) => {
+                if (networkResponse && (networkResponse.ok || networkResponse.type === 'opaque')) {
+                    const clone = networkResponse.clone();
+                    caches.open(CACHE_NAME).then((cache) => cache.put(event.request, clone));
+                }
+                return networkResponse;
+            })
+            .catch(() => caches.match(event.request))
     );
 });

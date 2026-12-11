@@ -29,10 +29,11 @@
     }
 
     async function save(key, value) {
+        let db = null;
         try {
-            const db = await openDB();
+            db = await openDB();
             // Remove Proxies reativos do Vue 3 para evitar DataCloneError no IndexedDB
-            const rawValue = JSON.parse(JSON.stringify(value));
+            const rawValue = value === undefined ? null : JSON.parse(JSON.stringify(value));
 
             return await new Promise((resolve, reject) => {
                 const tx = db.transaction(STORE_NAME, 'readwrite');
@@ -43,12 +44,15 @@
         } catch (err) {
             console.warn(`[AgroClima:DB] Falha ao salvar chave "${key}":`, err);
             return false;
+        } finally {
+            if (db) db.close();
         }
     }
 
     async function get(key) {
+        let db = null;
         try {
-            const db = await openDB();
+            db = await openDB();
 
             return await new Promise((resolve, reject) => {
                 const tx = db.transaction(STORE_NAME, 'readonly');
@@ -59,6 +63,8 @@
         } catch (err) {
             console.warn(`[AgroClima:DB] Falha ao ler chave "${key}":`, err);
             return null;
+        } finally {
+            if (db) db.close();
         }
     }
 

@@ -1,0 +1,22 @@
+{
+  "entries": [
+    {
+      "path": "skills"
+    },
+    {
+      "path": "skills/ponytail/subskills"
+    },
+    {
+      "path": "skills/agent-skills/skills",
+      "exclude": [
+        "using-agent-skills"
+      ]
+    },
+    {
+      "path": "skills/paperclip/subskills"
+    },
+    {
+      "path": "skills/obsidian-skills/skills"
+    }
+  ]
+}

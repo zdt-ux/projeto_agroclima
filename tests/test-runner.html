@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <title>AgroClima — Suite de Testes Automatizados</title>
+    <style>
+        body { font-family: system-ui, -apple-system, sans-serif; max-width: 900px; margin: 2rem auto; padding: 0 1rem; color: #1f2937; }
+        .summary { padding: 1rem; border-radius: 0.5rem; margin-bottom: 1.5rem; font-weight: 600; }
+        .summary.pass { background: #dcfce7; color: #166534; }
+        .summary.fail { background: #fee2e2; color: #991b1b; }
+        .case { padding: 0.5rem 0.75rem; border-bottom: 1px solid #e5e7eb; font-family: monospace; font-size: 0.9rem; }
+        .case.pass { color: #15803d; }
+        .case.fail { color: #b91c1c; background: #fef2f2; }
+    </style>
+</head>
+<body>
+    <h1>AgroClima — Testes Unitários e de Integração</h1>
+    <div id="test-summary" class="summary" data-status="running">Executando...</div>
+    <div id="test-results"></div>
+
+    <script src="../src/js/services/db.js"></script>
+    <script src="../src/js/services/agronomy.js"></script>
+    <script src="../src/js/services/weatherApi.js"></script>
+    <script src="./agroclima.test.js"></script>
+</body>
+</html>
